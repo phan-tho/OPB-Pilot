@@ -1,0 +1,15 @@
+{
+  "id": "baphan/opb-raw-kl-cifar10-3seeds",
+  "title": "OPB raw KL cifar10 3 seeds",
+  "code_file": "run.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": [
+    "pankrzysiu/cifar10-python"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

@@ -1,0 +1,15 @@
+{
+  "id": "phanbtho/opb-raw-kl-cifar100-3seeds",
+  "title": "OPB raw KL cifar100 3 seeds",
+  "code_file": "run.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": [
+    "fedesoriano/cifar100"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}
