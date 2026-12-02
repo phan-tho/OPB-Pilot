@@ -304,9 +304,10 @@ def optimize_posterior(
                     training_labels.index_select(0, indices),
                     config["training_quadrature_order"],
                 ).mean()
-                _, output_kl = candidate.kl_values()
+                raw, output = candidate.kl_values()
+                complexity = raw if config.get("kl_objective", "raw") == "raw" else output
                 objective = training_objective(
-                    objective_name, empirical, output_kl, labels_B.numel(), delta
+                    objective_name, empirical, complexity, labels_B.numel(), delta
                 )
                 if not bool(torch.isfinite(objective)):
                     raise FloatingPointError("posterior objective became non-finite")
@@ -362,10 +363,13 @@ def _posterior_summary(
         config["selection_quadrature_order"], config["selection_chunk_size"],
     )
     raw, output = posterior.kl_values()
-    bound = pac_bayes_certificate(risk, float(output), labels.numel(), delta)
+    kl_objective = config.get("kl_objective", "raw")
+    selection_kl = float(raw if kl_objective == "raw" else output)
+    bound = pac_bayes_certificate(risk, selection_kl, labels.numel(), delta)
     return {
         "candidate": candidate_name, "objective": objective_name,
         "learning_rate": learning_rate, "step": step,
+        "kl_objective": kl_objective, "selection_kl": selection_kl,
         "B_gauss_hermite_risk": risk, "raw_kl": float(raw), "output_kl": float(output),
         "selection_upper": bound["population_gibbs_risk_upper"],
         "mean_l2": float(torch.linalg.vector_norm(posterior.mean.detach())),
@@ -375,7 +379,7 @@ def _posterior_summary(
 
 
 def _selection_key(summary: Mapping[str, Any]) -> tuple[float, float, str, int]:
-    return summary["selection_upper"], summary["output_kl"], summary["candidate"], summary["step"]
+    return summary["selection_upper"], summary["selection_kl"], summary["candidate"], summary["step"]
 
 
 def _sample_indices(

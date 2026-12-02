@@ -42,6 +42,7 @@ def parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--data-root", type=Path, default=Path("data"))
     parser.add_argument("--output", type=Path, default=Path("result.json"))
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--kl-objective", choices=("raw", "quotient"), default="raw")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
     parser.add_argument("--workers", type=int, default=0)
     parser.add_argument("--download", action="store_true")
@@ -68,6 +69,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     config["seed"] = args.seed
     config["dataset"]["split_seed"] = args.seed
     config["posterior"]["seed"] = args.seed + 10_000
+    config["posterior"]["kl_objective"] = args.kl_objective
     config["certification"]["monte_carlo_seed"] = args.seed + 20_000
     device = choose_device(args.device)
     set_deterministic(config["seed"])
@@ -303,10 +305,20 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         ),
         "selection_preceded_final_mc": True,
     })
+    raw_certificate = pac_bayes_certificate(
+        fresh_mc["clopper_pearson_upper"], raw_kl_value, labels_B.numel(),
+        config["confidence"]["pac_bayes_delta_each"],
+    )
+    raw_certificate.update({
+        "same_posterior_state_sha256": frozen_posterior_hash,
+        "same_fresh_mc": True,
+        "confidence_statement_is_separate": True,
+    })
     print(
         f"[certificate] MC={100*fresh_mc['observed_risk']:.4f}% "
         f"CP={100*fresh_mc['clopper_pearson_upper']:.4f}% "
-        f"bound={100*certificate['population_gibbs_risk_upper']:.4f}%"
+        f"raw_bound={100*raw_certificate['population_gibbs_risk_upper']:.4f}% "
+        f"output_bound={100*certificate['population_gibbs_risk_upper']:.4f}%"
     )
 
     # 13. Only now load and evaluate the test set; these values are diagnostic only.
@@ -358,7 +370,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "raw_nats": raw_kl_value, "quotient_nats": quotient_kl_value,
             "same_posterior_state_sha256": frozen_posterior_hash,
         },
-        "fresh_mc": fresh_mc, "certificate": certificate, "diagnostics": diagnostics,
+        "fresh_mc": fresh_mc, "certificate": certificate,
+        "raw_certificate": raw_certificate, "diagnostics": diagnostics,
         "elapsed_seconds": time.perf_counter() - started,
     }
     if config["prior"]["source"] == "random":
@@ -379,7 +392,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         },
         "metrics": metrics,
         "report": (
-            f"{config['name']}: certified Gibbs-risk upper bound "
+            f"{config['name']} (trained/selected with {args.kl_objective} KL): certified Gibbs-risk upper bound "
             f"{100*certificate['population_gibbs_risk_upper']:.4f}% "
             f"(n_B={labels_B.numel()}, quotient KL={quotient_kl_value:.6g} nats)."
         ),

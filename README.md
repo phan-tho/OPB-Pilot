@@ -1,5 +1,31 @@
 # Output-space PAC-Bayes experiment
 
+This branch (`optim_raw_KL`, based on `168b1ac`) runs the matched raw-score-KL
+training ablation requested by reviewer dwbH. `--kl-objective raw` is the default:
+both Adam training and B-only checkpoint selection use raw Gaussian KL. Use
+`--kl-objective quotient` to replay the original objective. The posterior family,
+common-mean gauge, priors, data split, optimizer settings, and final MC stay fixed.
+Each result includes `metrics.raw_certificate` and `metrics.certificate` (output
+KL), using the same frozen posterior and fresh MC/CP endpoint. These are separate
+confidence statements under the original allocation, not a new joint guarantee
+over both certificate families or over seeds.
+
+The presets match the saved per-seed Table 1 runs, including CIFAR-100's actual
+256-dimensional feature map and `classic` surrogate. The manuscript appendix
+instead describes rank 128 and the exact surrogate; this discrepancy must be
+reconciled separately. MNIST and CIFAR-10 retain their exact surrogate. The
+three replication seeds are 7, 17, and 27.
+
+```bash
+python run.py --preset mnist-cnn32 --kl-objective raw --seed 7 \
+  --data-root /path/to/MNIST --device cpu --output result7.json
+```
+
+`kaggle/raw_kl_cifar10` and `kaggle/raw_kl_cifar100` contain thin three-seed
+notebooks and CLI submission metadata. They clone the public repository at a
+pinned source commit, read the attached CIFAR Python batches without download,
+and invoke `run.py` once per seed. Results are one JSON per independent run.
+
 This folder contains one experiment: the multiclass symmetric independent-class-score canonical lift. The implementation is deliberately organized like research code rather than a reusable framework.
 
 ## Files
